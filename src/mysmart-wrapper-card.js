@@ -1,4 +1,4 @@
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 
 // Defaults for `scroll: true`. The offset is the height of everything above the
 // scroll area (pop-up margin, header row, tab bar). It can be set per card
@@ -115,7 +115,11 @@ class MySmartWrapperCard extends LitElement {
     }
 
     set hass(hass) {
+        const first = !this._hass;
         this._hass = hass;
+        // Children are only attached once hass is known (see render), so the
+        // first hass has to trigger a render.
+        if (first && hass) this.requestUpdate();
         // A state change can show or hide a card above the area
         if (this._isAutoOffset()) this._scheduleMeasure();
         if (this._cards) {
@@ -264,7 +268,7 @@ class MySmartWrapperCard extends LitElement {
 
         return html`
       <div id="wrapper" class="${scroll.cls}" style="${layoutStyle} ${scroll.style} ${customStyle}">
-        ${this._cards}
+        ${this._hass ? this._cards : nothing}
       </div>
     `;
     }
