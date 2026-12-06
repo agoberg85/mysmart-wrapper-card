@@ -34,8 +34,11 @@ On Home Assistant 2026.11 and later, the built-in Marketplace replaces HACS. Go 
 | `scroll.offset` | `var(--mysmart-scroll-offset, 232px)` | Space taken by everything above the area (pop-up margin, header, tab bar). The height is `100dvh` minus this, minus the space the MySmart Floating Navbar covers (`--mysmart-navbar-space`, set by the navbar). |
 | `scroll.min_height` | `260px` | The area never gets shorter than this. |
 | `scroll.fade` | `28px` | Height of the fade at the bottom edge. The same space is added below the last card, so it can scroll clear of the fade. |
+| `scroll.bleed` | `4px` | How far the area reaches past the card column on each side, with the same padding inside so the cards stay put. Enough for shadows by default. Set it to the parent's side padding (`18px` in a Bubble Card pop-up) so a card that bleeds to the edge of the screen isn't clipped. |
 | `scroll.height` | none | A fixed height instead of the calculated one, for example `400px`. |
 | `card_style` | none | CSS for the container, as a list of properties or a CSS string. It's applied after `column`, `cell-gap` and `scroll`, so it can override them. |
+
+`offset: auto` measures where the area starts on screen instead of using a fixed number. Use it when something above the area comes and goes, such as an alert card, or when text above it can wrap to more lines. The area re-measures when it becomes visible, when the window resizes and when Home Assistant states change.
 
 The default offset fits a Bubble Card pop-up with a header row and a tab bar. For a pop-up without tabs use about `164px`. On a normal view, add the Home Assistant header so the height is right whether or not Kiosk Mode hides it, for example `offset: calc(var(--kiosk-header-height, var(--header-height, 56px)) + 262px)`.
 

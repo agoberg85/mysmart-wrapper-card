@@ -6,10 +6,15 @@ import { LitElement, html, css } from 'lit';
 // --mysmart-scroll-offset. The space under the area is taken from
 // --mysmart-navbar-space, which mysmart-floating-navbar sets to the height it
 // covers, so the last card never ends up behind the navbar.
+// `offset: auto` measures where the area starts instead, so it follows content
+// above it that comes and goes (an alert, a description that wraps).
 const SCROLL_DEFAULTS = {
     offset: 'var(--mysmart-scroll-offset, 232px)',
     min_height: '260px',
     fade: '28px',
+    // Side room outside the card column. Shadows need ~4px; a full-width
+    // child (like an edge-to-edge strip) needs the parent's side padding.
+    bleed: '4px',
 };
 
 const toCssLength = (value) => (typeof value === 'number' ? `${value}px` : value);
@@ -111,6 +116,8 @@ class MySmartWrapperCard extends LitElement {
 
     set hass(hass) {
         this._hass = hass;
+        // A state change can show or hide a card above the area
+        if (this._isAutoOffset()) this._scheduleMeasure();
         if (this._cards) {
             this._cards.forEach((card) => {
                 if (card) {
@@ -124,7 +131,82 @@ class MySmartWrapperCard extends LitElement {
         return this._hass;
     }
 
+    connectedCallback() {
+        super.connectedCallback();
+        if (this._isAutoOffset()) this._scheduleMeasure();
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        this._teardownAutoOffset();
+    }
+
+    _isAutoOffset() {
+        const scroll = this.config?.scroll;
+        return !!scroll && typeof scroll === 'object' && scroll.offset === 'auto';
+    }
+
+    // Watch for the area becoming visible (pop-up opens, tab is selected) and
+    // for viewport changes. Each one triggers a measurement.
+    _setupAutoOffset(wrapper) {
+        if (this._observed === wrapper) return;
+        this._teardownAutoOffset();
+        this._observed = wrapper;
+        this._io = new IntersectionObserver((entries) => {
+            if (entries.some((e) => e.isIntersecting)) this._scheduleMeasure();
+        });
+        this._io.observe(wrapper);
+        this._onResize = () => this._scheduleMeasure();
+        window.addEventListener('resize', this._onResize);
+    }
+
+    _teardownAutoOffset() {
+        this._io?.disconnect();
+        this._io = undefined;
+        this._observed = undefined;
+        if (this._onResize) window.removeEventListener('resize', this._onResize);
+        this._onResize = undefined;
+    }
+
+    // Read the area's top edge once it has stopped moving. A pop-up slides in,
+    // so the value is only used after it stays the same for a few frames.
+    _scheduleMeasure() {
+        if (this._measuring) return;
+        this._measuring = true;
+        let last = null;
+        let stable = 0;
+        let frames = 0;
+        const step = () => {
+            const wrapper = this.shadowRoot?.querySelector('#wrapper');
+            const rect = wrapper?.getBoundingClientRect();
+            const visible = this.isConnected && rect && rect.width > 0 && rect.top < window.innerHeight && rect.bottom > 0;
+            if (!visible) {
+                this._measuring = false;
+                return;
+            }
+            const top = Math.round(rect.top);
+            stable = top === last ? stable + 1 : 0;
+            last = top;
+            if (stable >= 3) {
+                this._measuring = false;
+                const offset = `${Math.max(0, top)}px`;
+                if (this._autoOffset !== offset) {
+                    this._autoOffset = offset;
+                    this.requestUpdate();
+                }
+                return;
+            }
+            if (++frames < 120) requestAnimationFrame(step);
+            else this._measuring = false;
+        };
+        requestAnimationFrame(step);
+    }
+
     updated(changed) {
+        const wrapper = this.shadowRoot?.querySelector('#wrapper');
+        if (this._isAutoOffset() && wrapper) this._setupAutoOffset(wrapper);
+        else if (!this._isAutoOffset()) this._teardownAutoOffset();
+
         if (changed.has('preview') && this._cards) {
             this._cards.forEach((card) => {
                 if (card && 'preview' in card) {
@@ -138,10 +220,12 @@ class MySmartWrapperCard extends LitElement {
         const scroll = this.config.scroll;
         if (!scroll) return { cls: '', style: '' };
         const opts = { ...SCROLL_DEFAULTS, ...(typeof scroll === 'object' ? scroll : {}) };
+        if (opts.offset === 'auto') opts.offset = this._autoOffset ?? SCROLL_DEFAULTS.offset;
         const vars = [
             `--wrapper-scroll-offset: ${toCssLength(opts.offset)};`,
             `--wrapper-scroll-min-height: ${toCssLength(opts.min_height)};`,
             `--wrapper-scroll-fade: ${toCssLength(opts.fade)};`,
+            `--wrapper-scroll-bleed: ${toCssLength(opts.bleed)};`,
         ];
         if (opts.height !== undefined) {
             vars.push(`--wrapper-scroll-height: ${toCssLength(opts.height)};`);
@@ -208,9 +292,11 @@ class MySmartWrapperCard extends LitElement {
         -webkit-overflow-scrolling: touch;
         overscroll-behavior: contain;
         scrollbar-width: none;
-        /* Room for card shadows/outlines that overflow-x would otherwise clip */
-        padding: 0 4px var(--wrapper-scroll-fade);
-        margin: 0 -4px;
+        /* The area reaches past the column by the bleed, and the padding puts
+           the cards back in place. Shadows, outlines and cards that bleed to
+           the edge on purpose are then not clipped by overflow-x. */
+        padding: 0 var(--wrapper-scroll-bleed) var(--wrapper-scroll-fade);
+        margin: 0 calc(-1 * var(--wrapper-scroll-bleed));
         box-sizing: border-box;
         -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--wrapper-scroll-fade)), transparent);
         mask-image: linear-gradient(to bottom, #000 calc(100% - var(--wrapper-scroll-fade)), transparent);
