@@ -30,7 +30,16 @@ On Home Assistant 2026.11 and later, the built-in Marketplace replaces HACS. Go 
 | `cards` | `[]` | The cards to show inside the wrapper. |
 | `column` | `1` | Number of equal columns. |
 | `cell-gap` | `var(--custom-layout-card-padding, 8px)` | Gap between the cards. A number is read as pixels. `cell_gap` also works. |
-| `card_style` | none | CSS for the container, as a list of properties or a CSS string. It's applied after `column` and `cell-gap`, so it can override them. |
+| `scroll` | off | Turns the wrapper into a scroll area with a fixed height. `true` uses the defaults below, or give an object to change them. |
+| `scroll.offset` | `var(--mysmart-scroll-offset, 232px)` | Space taken by everything above the area (pop-up margin, header, tab bar). The height is `100dvh` minus this, minus the space the MySmart Floating Navbar covers (`--mysmart-navbar-space`, set by the navbar). |
+| `scroll.min_height` | `260px` | The area never gets shorter than this. |
+| `scroll.fade` | `28px` | Height of the fade at the bottom edge. The same space is added below the last card, so it can scroll clear of the fade. |
+| `scroll.height` | none | A fixed height instead of the calculated one, for example `400px`. |
+| `card_style` | none | CSS for the container, as a list of properties or a CSS string. It's applied after `column`, `cell-gap` and `scroll`, so it can override them. |
+
+The default offset fits a Bubble Card pop-up with a header row and a tab bar. For a pop-up without tabs use about `164px`. On a normal view, add the Home Assistant header so the height is right whether or not Kiosk Mode hides it, for example `offset: calc(var(--kiosk-header-height, var(--header-height, 56px)) + 262px)`.
+
+Child cards support Home Assistant's `visibility` option, the same as in a vertical stack.
 
 In the visual editor the card uses Home Assistant's own vertical stack editor, so you can add and edit the inner cards there.
 
